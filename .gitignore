@@ -1,0 +1,30 @@
+# Data: never commit patient-level or analysis data
+*.xlsx
+*.xls
+*.csv
+*.tsv
+*.parquet
+*.feather
+*.sav
+*.dta
+*.rds
+*.RData
+*.pkl
+*.pickle
+*.db
+*.sqlite
+
+# Outputs and documents
+results/
+outputs/
+*.html
+*.pdf
+*.docx
+
+# Notebook sessions and caches
+__marimo__/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+.DS_Store
