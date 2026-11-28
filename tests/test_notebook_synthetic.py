@@ -5,6 +5,7 @@ Run with:  python -m pytest tests/
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -65,6 +66,73 @@ def test_model_summary_consistent(outputs):
 def test_outputs_are_aggregate_only(outputs):
     for file in outputs.glob("*.csv"):
         assert len(pd.read_csv(file)) <= 25, f"{file.name} looks patient-level"
+
+
+@pytest.mark.parametrize("problem", ["source_order", "race_code", "diagnosis_code", "infinite_bmi"])
+def test_invalid_workbook_is_rejected_before_frames_are_returned(tmp_path, problem):
+    import marimo as mo
+    import audcovid_analysis as notebook
+
+    prepared, source = make_workbook(n=500, seed=1)
+    if problem == "source_order":
+        source = source.iloc[::-1].reset_index(drop=True)
+    elif problem == "race_code":
+        prepared.loc[0, "Race"] = 4
+    elif problem == "diagnosis_code":
+        prepared.loc[0, "DM"] = source.loc[0, "diabetes_mellitus"] = 2
+    else:
+        prepared.loc[0, "BMI"] = float("inf")
+    workbook = tmp_path / "invalid_SYNTHETIC.xlsx"
+    with pd.ExcelWriter(workbook) as writer:
+        prepared.to_excel(writer, sheet_name="De-ID Data", index=False)
+        source.to_excel(writer, sheet_name="Original Data", index=False)
+    with pytest.raises(ValueError):
+        notebook.load_data.run(Path=Path, mo=mo, pd=pd, workbook_box=SimpleNamespace(value=str(workbook)))
+
+
+def test_explicit_missing_workbook_fails_without_reusing_outputs(tmp_path):
+    out = tmp_path / "previous_results"
+    out.mkdir()
+    previous = out / "table1.csv"
+    previous.write_text("previous report\\n")
+    run = subprocess.run([sys.executable, str(REPO / "audcovid_analysis.py"), "--workbook",
+                          str(tmp_path / "missing.xlsx"), "--out", str(out)], capture_output=True, text=True, timeout=60)
+    assert run.returncode != 0
+    assert previous.read_text() == "previous report\\n"
+
+
+def test_variable_level_missingness_is_not_assumed_equal():
+    import marimo as mo
+    import audcovid_analysis as notebook
+
+    prepared, source = make_workbook(n=500, seed=1)
+    index = source.index[source["liver_disease"].notna()][:20]
+    prepared.loc[index, "Liver"] = source.loc[index, "liver_disease"] = float("nan")
+    _, defs = notebook.data_checks.run(mo=mo, pd=pd, prepared=prepared, source=source)
+    missing = defs["missing"].set_index("Variable")["Patients with missing value"]
+    assert missing["liver_disease"] == source["liver_disease"].isna().sum()
+    assert missing["diabetes_mellitus"] == source["diabetes_mellitus"].isna().sum()
+    assert missing["liver_disease"] > missing["diabetes_mellitus"]
+
+
+def test_documented_unspecified_race_remains_unknown():
+    import audcovid_analysis as notebook
+
+    source = pd.DataFrame({"race_name": ["unspecified", "*unspecified", "White"]})
+    _, defs = notebook.race_groups.run(pd=pd, source=source)
+    assert defs["race"].tolist() == ["Unknown", "Unknown", "White"]
+    assert defs["known_race"].tolist() == [False, False, True]
+
+
+def test_sandbox_dependencies_match_article_environment():
+    import re
+    import tomllib
+
+    source = (REPO / "audcovid_analysis.py").read_text()
+    header = re.search(r"# /// script\n(.*?)# ///", source, re.S).group(1)
+    metadata = tomllib.loads("\n".join(line.removeprefix("# ") for line in header.splitlines()))
+    requirements = {line for line in (REPO / "requirements.txt").read_text().splitlines() if "==" in line}
+    assert set(metadata["dependencies"]) == requirements
 
 
 def test_no_data_files_tracked():

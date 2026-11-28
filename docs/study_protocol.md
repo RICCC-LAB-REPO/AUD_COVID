@@ -1,6 +1,6 @@
 # Study protocol and statistical methods
 
-This document describes the design and analysis implemented in `audcovid_analysis.py`. It follows the article's Methods; where the two differ, the article is authoritative.
+This document describes the study definitions reported by the research team and the statistical analysis implemented in `audcovid_analysis.py`. The notebook starts from supplied exposure, outcome, and covariate values. It does not reconstruct the cohort or independently validate the NLP extraction.
 
 ## 1. Objective
 
@@ -17,8 +17,8 @@ Retrospective cohort study at Rush University Medical Center, Chicago, Illinois.
 | Source cohort | Rush CUREID cohort, maintained by the Rush Observational Medical Outcomes Partnership (OMOP) data team |
 | Eligibility | Adults (18 years or older) admitted between January 1, 2020, and May 31, 2024, with a positive SARS-CoV-2 PCR test, meeting the Society of Critical Care Medicine Discovery VIRUS COVID-19 Registry adult-inpatient definition (admission for COVID-related illness rather than incidental positive testing) |
 | Index hospitalization | First qualifying hospitalization |
-| Exclusions | Death during the index hospitalization; no clinical documents before admission; no notes after discharge; insufficient demographic data; incomplete NLP processing |
-| Follow-up | 12 months after discharge; every patient was discharged at least 12 months before data extraction |
+| Exclusions | No clinical documents before admission; no notes after discharge; insufficient demographic data; incomplete NLP processing. Source-to-cohort counts and exclusion of in-hospital deaths are not verified by this code |
+| Ascertainment window | 12 months after discharge; every patient was discharged at least 12 months before extraction. This calendar window does not establish continuous observation or complete follow-up |
 
 ## 4. Exposure: alcohol misuse (SMART-AI)
 
@@ -26,12 +26,12 @@ The Substance Misuse Algorithm for Referral to Treatment Using Artificial Intell
 
 | Element | Definition |
 | --- | --- |
-| Model | Publicly released trained model, [Rush-SubstanceUse-AILab/SMART-AI](https://github.com/Rush-SubstanceUse-AILab/SMART-AI), commit `ae204a8` |
+| Reference model | Publicly released model, [Rush-SubstanceUse-AILab/SMART-AI](https://github.com/Rush-SubstanceUse-AILab/SMART-AI), commit `ae204a8`. This code does not verify the version actually executed upstream |
 | Notes | All electronic health record clinical notes written during the 12 months before discharge from the index hospitalization, including notes from emergency department arrival through discharge |
 | Patient-level rule | Alcohol classifier positive if **any** classifier output in the window had a predicted probability of 0.05 or higher; negative otherwise |
 | Cutoff rationale | 0.05 is the default cutoff of the released model and was the optimal cutoff in its temporal validation |
 
-The classifier output is a screening probability, not a diagnosis of alcohol use disorder.
+The classifier output is a screening probability, not a diagnosis of alcohol use disorder. The window includes inpatient notes and therefore does not isolate pre-admission misuse. The analysis extract does not establish the scoring unit or the proportion classified from pre-admission versus inpatient notes.
 
 ## 5. Outcome: documented post-COVID condition
 
@@ -44,7 +44,7 @@ Clinical notes written during the 12 months after discharge were processed with 
 | C5439539 | Chronic post-COVID-19 syndrome |
 | C5784453 | Postacute cardiovascular sequelae of SARS-CoV-2 infection, or long-term cardiovascular complications of COVID-19 |
 
-The outcome reflects clinician documentation. It was not confirmed by structured clinical assessment or chart review, and care received outside Rush was not captured.
+The outcome reflects clinician documentation. It was not confirmed by structured clinical assessment or chart review; symptom onset, persistence, and alternative explanations were not assessed. Care received outside Rush was not captured, and post-discharge vital status was not reliably available. The cTAKES and UMLS versions used upstream are not verified by this code.
 
 ## 6. Covariates
 
@@ -58,8 +58,8 @@ Comorbidities are diagnoses recorded at discharge from the index hospitalization
 | Outcome frequency (Table 2) | Documented PCC by alcohol classifier status |
 | Unadjusted association | Odds ratio (OR) with Wald 95% confidence interval (CI) on the log scale; difference in proportions (percentage points) with Newcombe 95% CI |
 | Adjusted association (Table 3) | Multivariable logistic regression (maximum likelihood) adjusted for race, sex, diabetes mellitus, hypertension, chronic lung disease, chronic kidney disease, liver disease, depression or anxiety, and BMI. Race modeled as 3 categories with Black as reference (White; other or unknown). 12 parameters including the intercept |
-| Missing data | Complete-case analysis for the multivariable models; missing values are counted and reported, not imputed |
-| Diagnostics | Variance inflation factors for all model terms |
+| Missing data | Complete-case analysis after unknown race is coded as other or unknown; missing values are counted by variable, not imputed |
+| Diagnostics | Maximum-likelihood convergence is checked; variance inflation factors for non-intercept model terms |
 | Sensitivity analysis | Primary model refit with cardiovascular disease, immunocompromised status, and active cancer added |
 | Inference | Wald 95% CIs for adjusted ORs; two-sided P<0.05. Associations of covariates other than alcohol are exploratory and not adjusted for multiple comparisons |
 

@@ -5,9 +5,9 @@
 
 Analysis code for:
 
-> Schwartz BA, Chaudhari V, Rojas JC, Keshavarzian A. Association of pre-hospitalization alcohol misuse with post-acute sequelae of SARS-CoV-2 infection: A retrospective cohort study of hospitalized adults using natural language processing. *PLOS One* (under review).
+> Schwartz BA, Chaudhari V, Rojas JC, Keshavarzian A. Association of alcohol-classifier positivity with documented post-COVID condition after hospitalization for COVID-19: A retrospective cohort study. Submitted to *PLOS One*.
 
-This repository contains the complete statistical analysis for the article: a single [marimo](https://marimo.io) notebook that reproduces every statistic reported in the article from the restricted analysis data set. Each step is explained in the notebook before the code that performs it. **No patient data are included** (see [Data availability](#data-availability)).
+This repository contains a [marimo](https://marimo.io) notebook that computes Tables 1–3, unadjusted estimates, and the additional-comorbidity sensitivity analysis from the supplied analysis workbook. Each step is explained before its code. It does not reproduce cohort construction, SMART-AI scoring, or cTAKES extraction. **No patient data are included** (see [Data availability](#data-availability)).
 
 ## Contents
 
@@ -29,8 +29,8 @@ This repository contains the complete statistical analysis for the article: a si
 | --- | --- |
 | Question | Is alcohol misuse identified by an NLP classifier associated with documented post-COVID condition (PCC) within 12 months after hospitalization for COVID-19? |
 | Design | Retrospective cohort, single academic medical center (Rush University Medical Center, Chicago) |
-| Population | Adults hospitalized for COVID-19 (SARS-CoV-2 PCR positive), January 1, 2020, to May 31, 2024; first hospitalization; survivors of the index hospitalization; Rush CUREID cohort |
-| Exposure | Alcohol classifier positive: any [SMART-AI](https://github.com/Rush-SubstanceUse-AILab/SMART-AI) (commit `ae204a8`) output ≥0.05 in clinical notes from the 12 months before discharge from the index hospitalization |
+| Population | Adults hospitalized for COVID-19 (SARS-CoV-2 PCR positive), January 1, 2020, to May 31, 2024; first qualifying hospitalization; Rush CUREID cohort. Exclusion of in-hospital deaths remains to be verified |
+| Exposure | Reported SMART-AI definition: positive if any classifier output ≥0.05 in clinical notes from the 12 months before discharge from the index hospitalization |
 | Outcome | Documented PCC: at least one of four PCC concepts (UMLS CUIs C5433293, C5828618, C5439539, C5784453) identified by Apache cTAKES in clinical notes within 12 months after discharge, excluding negated and uncertain mentions |
 | Primary analysis | Multivariable logistic regression adjusted for race, sex, diabetes mellitus, hypertension, chronic lung disease, chronic kidney disease, liver disease, depression or anxiety, and body mass index |
 | Secondary analyses | Unadjusted odds ratio and absolute risk difference; sensitivity model adding cardiovascular disease, immunocompromised status, and active cancer |
@@ -59,7 +59,7 @@ Steps in red run inside the Rush health system on protected health information a
 
 ```
 AUD_COVID/
-├── audcovid_analysis.py              Analysis notebook (marimo); reproduces every reported statistic
+├── audcovid_analysis.py              Analysis notebook (marimo); tables and association estimates
 ├── docs/
 │   ├── study_protocol.md             Design, cohort, exposure, outcome, covariates, statistical methods
 │   ├── data_dictionary.md            Workbook structure and variable coding (no data)
@@ -77,7 +77,7 @@ AUD_COVID/
 
 ## Quick start with synthetic data
 
-The synthetic workbook has the same structure as the restricted data, but every value is random. It shows that the code runs; it cannot reproduce or approximate any result in the article.
+The synthetic workbook has the same structure as the restricted input, but every value is randomly generated. It tests software execution and contains no study data; it does not validate the study's clinical findings.
 
 ```bash
 git clone https://github.com/RICCC-LAB-REPO/AUD_COVID.git
@@ -92,7 +92,7 @@ python -m pytest tests/
 
 ## Reproducing the article
 
-With approved access to the restricted workbook ([Data availability](#data-availability)):
+If Rush authorizes access to the restricted workbook ([Data availability](#data-availability)): use Python 3.14 and the pinned environment above.
 
 ```bash
 # Read-only report in the browser
@@ -105,7 +105,7 @@ marimo edit audcovid_analysis.py -- --workbook /path/to/workbook.xlsx
 python audcovid_analysis.py --workbook /path/to/workbook.xlsx --out results/
 ```
 
-With [uv](https://docs.astral.sh/uv/), `uvx marimo run --sandbox audcovid_analysis.py -- --workbook PATH` installs the dependencies declared in the notebook header (PEP 723) automatically. Without `--workbook`, the notebook shows a text box for the path and waits.
+With [uv](https://docs.astral.sh/uv/), `uvx marimo==0.26.0 run --sandbox audcovid_analysis.py -- --workbook PATH` installs the pinned notebook dependencies (PEP 723). The notebook requires Python 3.14; the article environment used 3.14.6. Without `--workbook`, it waits for a path. An explicit nonexistent path fails without producing new results. Never interpret old files in a reused output folder as evidence of a successful run.
 
 ## Outputs and their place in the article
 
@@ -124,22 +124,24 @@ With [uv](https://docs.astral.sh/uv/), `uvx marimo run --sandbox audcovid_analys
 
 - **Table 1:** Pearson chi-square tests (no continuity correction) for categorical variables; Welch's t test for BMI; percentages among patients with nonmissing data; race tests exclude unknown race; Black versus all other known races tested separately.
 - **Unadjusted association:** odds ratio with Wald 95% CI; difference in proportions with Newcombe 95% CI.
-- **Adjusted association:** maximum-likelihood logistic regression with Wald 95% CIs; race as 3 categories (Black reference; White; other or unknown); 12 parameters including the intercept; complete-case analysis; collinearity assessed by variance inflation factors.
+- **Adjusted association:** maximum-likelihood logistic regression with Wald 95% CIs; race as 3 categories (Black reference; White; other or unknown); 12 parameters including the intercept; complete-case analysis after unknown race is coded as other or unknown; maximum-likelihood convergence checked; collinearity assessed by variance inflation factors.
 - **Sensitivity analysis:** primary model plus cardiovascular disease, immunocompromised status, and active cancer.
 - **Inference:** two-sided P<0.05; associations of covariates other than alcohol are exploratory and not adjusted for multiple comparisons.
 - **Rounding:** once from full precision, half-up; ORs and CIs to 2 decimals, P values to 3 decimals (<0.001 below), percentages to 1 decimal.
 
 ## Data availability
 
-**No patient data are included in this repository, and none will be uploaded or deposited in any form**, including de-identified individual-level data. The analysis variables were derived from clinical notes in the electronic health records of Rush University Medical Center, and the source records contain protected health information. Patients did not consent to public sharing of their records.
+**No patient data are included in this repository, and none will be uploaded or deposited in any form**, including de-identified individual-level data. The analysis data combine structured electronic health record variables with NLP-derived indicators from clinical notes. The source records contain protected health information; the study was conducted under a waiver of informed consent.
 
-The de-identified individual-level analysis data are available on request from the Rush University Office of Legal Affairs (1700 West Van Buren Street, Suite 301, Chicago, IL 60612; telephone 312-942-6886) for researchers who meet the criteria for access to confidential data, subject to institutional review board approval and a data use agreement. The clinical notes cannot be shared. Details: [`docs/data_availability.md`](docs/data_availability.md).
+Requests for controlled access should be directed to the Rush University Office of Legal Affairs (1700 West Van Buren Street, Suite 301, Chicago, IL 60612; telephone 312-942-6886). Rush must determine whether access can be authorized and what institutional review and data-use safeguards apply. The authors cannot guarantee access. Clinical notes will not be shared. Details: [`docs/data_availability.md`](docs/data_availability.md).
 
-Privacy safeguards: `.gitignore` excludes data files and outputs; the test suite fails if any data-like file is tracked; the notebook displays and saves aggregate results only. Do not commit data, outputs, or the `__marimo__/` session folder.
+The loader checks required columns, valid codes, finite BMI values, and concordance of duplicated fields across sheets before exposing data to downstream analysis. These checks detect mismatches but do not prove patient identity or correct upstream extraction. Source sheets must remain in their original aligned order.
+
+Privacy safeguards: `.gitignore` excludes data files and outputs, and tests check for tracked data-like files. These are accident-prevention measures, not privacy certification. Local aggregate exports still require disclosure review and must not be uploaded. Do not commit data, outputs, or the `__marimo__/` session folder.
 
 ## Software environment
 
-Results in the article were produced with Python 3.14.6 and the exact package versions in [`requirements.txt`](requirements.txt): marimo 0.26.0, NumPy 2.5.5, openpyxl 3.1.5, pandas 3.1.1, SciPy 1.18.1, and statsmodels 0.15.0. The NLP steps used the SMART-AI model at commit [`ae204a8`](https://github.com/Rush-SubstanceUse-AILab/SMART-AI) and Apache cTAKES.
+Results in the article were produced with Python 3.14.6 and the exact package versions in [`requirements.txt`](requirements.txt): marimo 0.26.0, NumPy 2.5.5, openpyxl 3.1.5, pandas 3.1.1, SciPy 1.18.1, and statsmodels 0.15.0. The reference implementation is SMART-AI at commit [`ae204a8`](https://github.com/Rush-SubstanceUse-AILab/SMART-AI); this statistical code does not verify the SMART-AI, cTAKES, or UMLS versions actually executed upstream.
 
 ## Citation
 

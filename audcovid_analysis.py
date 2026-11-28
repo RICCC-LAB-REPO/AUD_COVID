@@ -1,12 +1,12 @@
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14,<3.15"
 # dependencies = [
-#     "marimo",
-#     "numpy",
-#     "openpyxl",
-#     "pandas",
-#     "scipy",
-#     "statsmodels",
+#     "marimo==0.26.0",
+#     "numpy==2.5.5",
+#     "openpyxl==3.1.5",
+#     "pandas==3.1.1",
+#     "scipy==1.18.1",
+#     "statsmodels==0.15.0",
 # ]
 # ///
 
@@ -28,15 +28,17 @@ def introduction(mo):
     mo.md(r"""
     # Alcohol misuse and documented post-COVID condition: analysis notebook
 
-    This notebook reproduces every statistic reported in *Association of Pre-Hospitalization
-    Alcohol Misuse with Post-Acute Sequelae of SARS-CoV-2 Infection* (PLOS One). It runs
-    top to bottom; each step is explained before the code that performs it.
+    This notebook computes the descriptive, unadjusted, adjusted, and sensitivity estimates for
+    *Association of alcohol-classifier positivity with documented post-COVID condition after
+    hospitalization for COVID-19: A retrospective cohort study* (submitted to PLOS One).
+    It starts from supplied analysis variables; it does not reproduce cohort construction or NLP extraction.
 
     **Data.** The input is the de-identified analysis workbook. It contains no names,
     record numbers, dates, or clinical notes, and it is **not** distributed with this code
     because it is derived from patient health records. Access requests go to the Rush
-    University Office of Legal Affairs (see `docs/data_availability.md`). To check that the
-    code runs, use the synthetic workbook from `synthetic/make_synthetic_workbook.py`.
+    University Office of Legal Affairs, subject to Rush authorization (see `docs/data_availability.md`).
+    The authors cannot guarantee access. To check that the code runs, use the synthetic workbook
+    from `synthetic/make_synthetic_workbook.py`.
 
     **How to run.**
 
@@ -135,12 +137,41 @@ def workbook_input(mo):
 
 @app.cell
 def load_data(Path, mo, pd, workbook_box):
-    workbook = Path(workbook_box.value).expanduser()
-    mo.stop(not workbook_box.value or not workbook.is_file(),
+    mo.stop(not workbook_box.value,
             mo.md("**Enter the path to the de-identified workbook to run the analysis.**"))
+    workbook = Path(workbook_box.value).expanduser()
+    if not workbook.is_file():
+        raise FileNotFoundError("Workbook not found; no new analysis was produced.")
     prepared = pd.read_excel(workbook, sheet_name="De-ID Data")
     source = pd.read_excel(workbook, sheet_name="Original Data", dtype={"race_name": "string"})
-    mo.md(f"Loaded **{len(prepared):,}** patients from both sheets.")
+    _mapping = {"DM": "diabetes_mellitus", "HTN": "hypertension", "Lung": "chronic_lung_disease",
+                "Kidney": "chronic_kidney_disease", "Liver": "liver_disease", "Depression": "depression_anxiety"}
+    _source_binary = list(_mapping.values()) + ["cardiovascular_disease", "immunocompromised", "cancer_active"]
+    _required = {"Alcohol", "Postcovid", "Race", "Sex", "BMI", *_mapping}
+    if not _required <= set(prepared) or not {"race_name", *_source_binary} <= set(source):
+        raise ValueError("Workbook is missing required analysis columns.")
+    if len(prepared) != len(source) or prepared.empty:
+        raise ValueError("Workbook sheets must have the same nonzero row count.")
+    for _column in ["Alcohol", "Postcovid", "Sex"]:
+        if not prepared[_column].isin([0, 1]).all():
+            raise ValueError(f"{_column} must be complete and coded 0/1.")
+    if not prepared["Race"].isin([1, 2, 3]).all():
+        raise ValueError("Race must be complete and coded 1/2/3.")
+    for _frame, _columns in [(prepared, list(_mapping)), (source, _source_binary)]:
+        for _column in _columns:
+            if not _frame[_column].dropna().isin([0, 1]).all():
+                raise ValueError(f"{_column} must be coded 0/1 or missing.")
+    if not pd.api.types.is_numeric_dtype(prepared["BMI"]) or prepared["BMI"].isin([float("inf"), -float("inf")]).any():
+        raise ValueError("BMI must be numeric and finite when present.")
+    for _analysis, _original in _mapping.items():
+        _matches = prepared[_analysis].eq(source[_original]) | (prepared[_analysis].isna() & source[_original].isna())
+        if not _matches.all():
+            raise ValueError("Duplicated fields disagree; verify workbook sheet alignment.")
+    _race_names = source["race_name"].fillna("").str.strip()
+    _expected_race = _race_names.map({"Black or African American": 1, "White": 2}).fillna(3)
+    if not prepared["Race"].eq(_expected_race).all():
+        raise ValueError("Source race groups disagree with analysis race codes.")
+    mo.md(f"Loaded and validated **{len(prepared):,}** patients from both sheets.")
     return prepared, source
 
 
@@ -169,8 +200,9 @@ def data_checks(mo, pd, prepared, source):
     if not checks["Passed"].all():
         raise ValueError("A data check failed; see the table above.")
     missing = pd.DataFrame({
-        "Variable": ["BMI", "Comorbidities (each)"],
-        "Patients with missing value": [int(prepared["BMI"].isna().sum()), int(source["diabetes_mellitus"].isna().sum())],
+        "Variable": list(prepared.columns) + list(source.columns),
+        "Patients with missing value": [int(prepared[c].isna().sum()) for c in prepared] +
+                                      [int(source[c].isna().sum()) for c in source],
     })
     mo.vstack([mo.ui.table(checks, selection=None), mo.ui.table(missing, selection=None)])
     return
@@ -192,7 +224,7 @@ def race_explained(mo):
 
 @app.cell
 def race_groups(pd, source):
-    unknown_labels = {"unknown", "refusal", "did not encounter", "*unspecified", ""}
+    unknown_labels = {"unknown", "refusal", "did not encounter", "unspecified", "*unspecified", ""}
     race_name = source["race_name"].fillna("").str.strip()
     race = pd.Series("Other", index=race_name.index)
     race[race_name == "Black or African American"] = "Black"
