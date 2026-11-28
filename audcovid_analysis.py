@@ -35,7 +35,8 @@ def introduction(mo):
     **Data.** The input is the de-identified analysis workbook. It contains no names,
     record numbers, dates, or clinical notes, and it is **not** distributed with this code
     because it is derived from patient health records. Access requests go to the Rush
-    University Medical Center Institutional Review Board.
+    University Office of Legal Affairs (see `docs/data_availability.md`). To check that the
+    code runs, use the synthetic workbook from `synthetic/make_synthetic_workbook.py`.
 
     **How to run.**
 

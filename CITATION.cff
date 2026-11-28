@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the article in preferred-citation."
+title: "AUD_COVID: analysis code for alcohol misuse and documented post-COVID condition after hospitalization for COVID-19"
+type: software
+license: MIT
+repository-code: "https://github.com/RICCC-LAB-REPO/AUD_COVID"
+authors:
+  - family-names: Schwartz
+    given-names: Benjamin A.
+    affiliation: Rush University
+  - family-names: Chaudhari
+    given-names: Vaishvik
+    affiliation: Rush University Medical Center
+  - family-names: Rojas
+    given-names: Juan C.
+    affiliation: Rush University Medical Center
+  - family-names: Keshavarzian
+    given-names: Ali
+    affiliation: Rush University Medical Center
+keywords:
+  - post-COVID condition
+  - long COVID
+  - alcohol misuse
+  - natural language processing
+  - electronic health records
+preferred-citation:
+  type: article
+  title: "Association of pre-hospitalization alcohol misuse with post-acute sequelae of SARS-CoV-2 infection: A retrospective cohort study of hospitalized adults using natural language processing"
+  journal: "PLOS One"
+  status: submitted
+  authors:
+    - family-names: Schwartz
+      given-names: Benjamin A.
+    - family-names: Chaudhari
+      given-names: Vaishvik
+    - family-names: Rojas
+      given-names: Juan C.
+    - family-names: Keshavarzian
+      given-names: Ali

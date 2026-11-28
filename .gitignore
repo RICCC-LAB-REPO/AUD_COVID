@@ -28,3 +28,7 @@ __pycache__/
 .ipynb_checkpoints/
 .venv/
 .DS_Store
+
+# Synthetic test outputs
+results_SYNTHETIC/
+.pytest_cache/
