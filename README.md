@@ -27,15 +27,15 @@ This repository contains a [marimo](https://marimo.io) notebook that computes Ta
 
 | Element | Description |
 | --- | --- |
-| Question | Is alcohol misuse identified by an NLP classifier associated with documented post-COVID condition (PCC) within 12 months after hospitalization for COVID-19? |
+| Question | Is alcohol misuse identified by an NLP classifier associated with documented post-COVID condition (PCC) within 12 months after discharge from the index hospitalization for COVID-19? |
 | Design | Retrospective cohort, single academic medical center (Rush University Medical Center, Chicago) |
-| Population | Adults hospitalized for COVID-19 (SARS-CoV-2 PCR positive), January 1, 2020, to May 31, 2024; first qualifying hospitalization; Rush CUREID cohort. Exclusion of in-hospital deaths remains to be verified |
+| Population | Adults hospitalized for COVID-19 (SARS-CoV-2 PCR positive), January 1, 2020, to May 31, 2024; first qualifying hospitalization; Rush CUREID cohort; known nonfatal final index-CSN discharge disposition and at least one post-discharge clinical note were required |
 | Exposure | Reported SMART-AI definition: positive if any classifier output ≥0.05 in clinical notes from the 12 months before discharge from the index hospitalization |
 | Outcome | Documented PCC: at least one of four PCC concepts (UMLS CUIs C5433293, C5828618, C5439539, C5784453) identified by Apache cTAKES in clinical notes within 12 months after discharge, excluding negated and uncertain mentions |
 | Primary analysis | Multivariable logistic regression adjusted for race, sex, diabetes mellitus, hypertension, chronic lung disease, chronic kidney disease, liver disease, depression or anxiety, and body mass index |
 | Secondary analyses | Unadjusted odds ratio and absolute risk difference; sensitivity model adding cardiovascular disease, immunocompromised status, and active cancer |
 
-Full definitions: [`docs/study_protocol.md`](docs/study_protocol.md).
+Full definitions: [`docs/study_protocol.md`](docs/study_protocol.md). The research team confirmed the encounter-specific nonfatal discharge filter. The exact window for the required follow-up note is not established by the supplied flags; one note does not establish continuous 12-month follow-up.
 
 ## Analysis pipeline
 

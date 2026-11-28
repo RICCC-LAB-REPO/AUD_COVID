@@ -4,7 +4,7 @@ This document describes the study definitions reported by the research team and 
 
 ## 1. Objective
 
-To determine whether alcohol misuse identified by a natural language processing (NLP) classifier was associated with documented post-COVID condition (PCC) within 12 months after hospitalization for COVID-19.
+To determine whether alcohol misuse identified by a natural language processing (NLP) classifier was associated with documented post-COVID condition (PCC) within 12 months after discharge from the index hospitalization for COVID-19.
 
 ## 2. Design and setting
 
@@ -17,8 +17,10 @@ Retrospective cohort study at Rush University Medical Center, Chicago, Illinois.
 | Source cohort | Rush CUREID cohort, maintained by the Rush Observational Medical Outcomes Partnership (OMOP) data team |
 | Eligibility | Adults (18 years or older) admitted between January 1, 2020, and May 31, 2024, with a positive SARS-CoV-2 PCR test, meeting the Society of Critical Care Medicine Discovery VIRUS COVID-19 Registry adult-inpatient definition (admission for COVID-related illness rather than incidental positive testing) |
 | Index hospitalization | First qualifying hospitalization |
-| Exclusions | No clinical documents before admission; no notes after discharge; insufficient demographic data; incomplete NLP processing. Source-to-cohort counts and exclusion of in-hospital deaths are not verified by this code |
-| Ascertainment window | 12 months after discharge; every patient was discharged at least 12 months before extraction. This calendar window does not establish continuous observation or complete follow-up |
+| Survival to discharge | A known nonfatal final discharge disposition for the index hospitalization's contact serial number (CSN) was required, as confirmed by the research team. A standalone patient-level death date is not used to infer in-hospital death. The disposition is not supplied to this statistical notebook |
+| Exclusions | No clinical documents before admission; no notes after discharge; insufficient demographic data; incomplete NLP processing; absence of a confirmed nonfatal final index-discharge disposition. Source-to-cohort counts are not available in this code |
+| Follow-up-note requirement | At least one post-discharge clinical note was required. Whether the selection query required that note within the first 12 months remains to be verified; prediction/CUI flags are not note-availability flags |
+| Ascertainment window | The PCC outcome uses the 12-month post-discharge concept flags. Every patient was discharged at least 12 months before extraction; this calendar window and one follow-up note do not establish continuous observation or complete follow-up |
 
 ## 4. Exposure: alcohol misuse (SMART-AI)
 
