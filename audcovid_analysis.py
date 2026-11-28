@@ -434,7 +434,8 @@ def save_explained(mo):
     ## 8. Save the aggregate tables (optional)
 
     When `--out FOLDER` is given, the tables above are written as CSV files. Only
-    aggregate results are saved; no patient-level data leave the notebook.
+    aggregate results are written by this export cell; it does not write patient-level records.
+    Keep outputs and notebook sessions local, and obtain disclosure approval before any sharing.
     """)
     return
 
