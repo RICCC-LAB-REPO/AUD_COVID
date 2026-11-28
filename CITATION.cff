@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this code, please cite the article in preferred-citation."
-title: "AUD_COVID: analysis code for alcohol misuse and documented post-COVID condition after hospitalization for COVID-19"
+title: "AUD_COVID: analysis code for alcohol misuse and post-COVID syndrome after hospitalization for COVID-19"
 type: software
 license: MIT
 repository-code: "https://github.com/RICCC-LAB-REPO/AUD_COVID"
@@ -25,7 +25,7 @@ keywords:
   - electronic health records
 preferred-citation:
   type: article
-  title: "Association of alcohol-classifier positivity with documented post-COVID condition after hospitalization for COVID-19: A retrospective cohort study"
+  title: "Association of alcohol misuse with post-acute sequelae of SARS-CoV-2 infection: A retrospective cohort study of hospitalized adults using natural language processing"
   journal: "PLOS One"
   status: submitted
   authors:

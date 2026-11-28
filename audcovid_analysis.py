@@ -26,11 +26,11 @@ def _():
 @app.cell
 def introduction(mo):
     mo.md(r"""
-    # Alcohol misuse and documented post-COVID condition: analysis notebook
+    # Alcohol misuse and post-COVID syndrome: analysis notebook
 
     This notebook computes the descriptive, unadjusted, adjusted, and sensitivity estimates for
-    *Association of alcohol-classifier positivity with documented post-COVID condition after
-    hospitalization for COVID-19: A retrospective cohort study* (submitted to PLOS One).
+    *Association of alcohol misuse with post-acute sequelae of SARS-CoV-2 infection: A retrospective
+    cohort study of hospitalized adults using natural language processing* (submitted to PLOS One).
     It starts from supplied analysis variables; it does not reproduce cohort construction or NLP extraction.
 
     **Data.** The input is the de-identified analysis workbook. It contains no names,

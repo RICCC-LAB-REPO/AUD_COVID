@@ -1,11 +1,11 @@
-# Alcohol misuse and documented post-COVID condition after hospitalization for COVID-19
+# Alcohol misuse and post-COVID syndrome after hospitalization for COVID-19
 
 [![tests](https://github.com/RICCC-LAB-REPO/AUD_COVID/actions/workflows/tests.yml/badge.svg)](https://github.com/RICCC-LAB-REPO/AUD_COVID/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Analysis code for:
 
-> Schwartz BA, Chaudhari V, Rojas JC, Keshavarzian A. Association of alcohol-classifier positivity with documented post-COVID condition after hospitalization for COVID-19: A retrospective cohort study. Submitted to *PLOS One*.
+> Schwartz BA, Chaudhari V, Rojas JC, Keshavarzian A. Association of alcohol misuse with post-acute sequelae of SARS-CoV-2 infection: A retrospective cohort study of hospitalized adults using natural language processing. Submitted to *PLOS One*.
 
 This repository contains a [marimo](https://marimo.io) notebook that computes Tables 1–3, unadjusted estimates, and the additional-comorbidity sensitivity analysis from the supplied analysis workbook. Each step is explained before its code. It does not reproduce cohort construction, SMART-AI scoring, or cTAKES extraction. **No patient data are included** (see [Data availability](#data-availability)).
 
