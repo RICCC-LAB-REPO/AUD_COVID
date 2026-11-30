@@ -28,7 +28,8 @@ def introduction(mo):
     mo.md(r"""
     # Alcohol misuse and post-COVID syndrome: analysis notebook
 
-    This notebook computes the descriptive, unadjusted, adjusted, and sensitivity estimates for
+    This notebook computes the descriptive, unadjusted, adjusted, and sensitivity estimates, and the
+    full regression results in S1 Appendix, for
     *Association of alcohol misuse with post-acute sequelae of SARS-CoV-2 infection: A retrospective
     cohort study of hospitalized adults using natural language processing* (submitted to PLOS One).
     It starts from supplied analysis variables; it does not reproduce cohort construction or NLP extraction.
@@ -45,6 +46,7 @@ def introduction(mo):
     - Read-only report: `uv run marimo run audcovid_analysis.py -- --workbook PATH`
     - Interactive: `uv run marimo edit audcovid_analysis.py -- --workbook PATH`
     - Save the aggregate tables: add `--out FOLDER`
+    - Draw Fig 1 from the saved Table 2: `python make_figure1.py --results FOLDER`
 
     The notebook displays and saves aggregate results only.
     """)
@@ -425,13 +427,79 @@ def sensitivity(fit_model, mo, np, pd, prepared, ptxt, rnd, source):
     mo.vstack([mo.md(f"Model patients: **{extended['n']:,}**; with documented PCC: **{extended['events']:,}**; "
                      f"parameters: **{extended['parameters']}**."),
                mo.ui.table(sensitivity_table, selection=None)])
-    return (sensitivity_table,)
+    return extended, sensitivity_table
+
+
+@app.cell
+def full_regression_explained(mo):
+    mo.md(r"""
+    ## 8. Full regression results (S1 Appendix)
+
+    S1 Appendix reports every term of three logistic regression models: the unadjusted
+    model (alcohol classifier status only), the primary adjusted model (Section 6), and the
+    sensitivity model (Section 7). No model is respecified here; the adjusted fits are the
+    ones already shown. Coefficients are on the log-odds scale with model-based standard
+    errors, Wald 95% CIs, and two-sided Wald P values. The intercept has no odds ratio.
+    The unadjusted logistic model gives the same odds ratio as the 2×2 table in Section 5.
+    Fit statistics for each model follow the term tables.
+    """)
+    return
+
+
+@app.cell
+def full_regression(extended, mo, np, pd, prepared, primary, ptxt, rnd, sm):
+    _crude_data = prepared[["Postcovid", "Alcohol"]].dropna()
+    _crude_x = sm.add_constant(_crude_data[["Alcohol"]].astype(float), has_constant="add")
+    _crude_fit = sm.Logit(_crude_data["Postcovid"], _crude_x).fit(method="newton", maxiter=300, tol=1e-10, disp=False)
+    if not _crude_fit.mle_retvals["converged"]:
+        raise RuntimeError("Model did not converge")
+    _crude = {"result": _crude_fit, "n": len(_crude_data), "events": int(_crude_data["Postcovid"].sum()),
+              "parameters": _crude_x.shape[1]}
+    _term_labels = {"const": "Intercept", "Alcohol": "Alcohol classifier positive vs negative",
+                    "Sex": "Male vs female sex", "DM": "Diabetes mellitus", "HTN": "Hypertension",
+                    "Lung": "Chronic lung disease", "Kidney": "Chronic kidney disease", "Liver": "Liver disease",
+                    "Depression": "Depression or anxiety", "BMI": "Body mass index, per kg/m²",
+                    "Race_White": "White vs Black race", "Race_Other": "Other or unknown vs Black race"}
+
+    def _term_table(result):
+        _ci = result.conf_int(alpha=0.05)
+        _rows = []
+        for _term in result.params.index:
+            _low, _high = _ci.loc[_term, 0], _ci.loc[_term, 1]
+            _intercept = _term == "const"
+            _rows.append([_term_labels.get(_term, _term), rnd(result.params[_term], 4), rnd(result.bse[_term], 4),
+                          f"{rnd(_low, 4)} to {rnd(_high, 4)}",
+                          "—" if _intercept else rnd(np.exp(result.params[_term]), 2),
+                          "—" if _intercept else f"{rnd(np.exp(_low), 2)} to {rnd(np.exp(_high), 2)}",
+                          ptxt(result.pvalues[_term])])
+        return pd.DataFrame(_rows, columns=["Term", "Coefficient", "Standard error", "Coefficient 95% CI",
+                                            "Odds ratio", "Odds ratio 95% CI", "P value"])
+
+    _models = [("Unadjusted model", _crude), ("Primary adjusted model", primary),
+               ("Extended-comorbidity sensitivity model", extended)]
+    s1_unadjusted, s1_primary, s1_sensitivity = [_term_table(_model["result"]) for _, _model in _models]
+    s1_fit = pd.DataFrame([[_name, f"{_model['n']:,}", f"{_model['events']:,}", str(_model["parameters"]),
+                            f"{len(prepared) - _model['n']:,}", rnd(_model["result"].llf, 4),
+                            rnd(_model["result"].llnull, 4), rnd(_model["result"].llr, 4),
+                            str(int(_model["result"].df_model)), ptxt(_model["result"].llr_pvalue),
+                            rnd(_model["result"].aic, 4), rnd(_model["result"].bic, 4),
+                            rnd(_model["result"].prsquared, 6)] for _name, _model in _models],
+                          columns=["Model", "Patients", "Documented PCC", "Parameters including the intercept",
+                                   "Excluded for missing covariates", "Log likelihood", "Null log likelihood",
+                                   "Likelihood-ratio chi-square", "Likelihood-ratio degrees of freedom",
+                                   "Likelihood-ratio P value", "Akaike information criterion",
+                                   "Bayesian information criterion", "McFadden pseudo-R²"])
+    mo.vstack([mo.md("**Unadjusted model**"), mo.ui.table(s1_unadjusted, selection=None),
+               mo.md("**Primary adjusted model**"), mo.ui.table(s1_primary, selection=None),
+               mo.md("**Extended-comorbidity sensitivity model**"), mo.ui.table(s1_sensitivity, selection=None),
+               mo.md("**Model fit**"), mo.ui.table(s1_fit, selection=None)])
+    return s1_fit, s1_primary, s1_sensitivity, s1_unadjusted
 
 
 @app.cell
 def save_explained(mo):
     mo.md(r"""
-    ## 8. Save the aggregate tables (optional)
+    ## 9. Save the aggregate tables (optional)
 
     When `--out FOLDER` is given, the tables above are written as CSV files. Only
     aggregate results are written by this export cell; it does not write patient-level records.
@@ -441,14 +509,17 @@ def save_explained(mo):
 
 
 @app.cell
-def save_tables(Path, black_p, mo, model_summary, ptxt, sensitivity_table, table_1, table_2, table_3, unadjusted):
+def save_tables(Path, black_p, mo, model_summary, ptxt, s1_fit, s1_primary, s1_sensitivity, s1_unadjusted,
+                sensitivity_table, table_1, table_2, table_3, unadjusted):
     out_arg = mo.cli_args().get("out")
     mo.stop(not out_arg, mo.md("No `--out` folder given; nothing saved."))
     out_dir = Path(out_arg).expanduser()
     out_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"table1.csv": table_1, "table2.csv": table_2, "table3.csv": table_3,
                "unadjusted_estimates.csv": unadjusted, "model_summary.csv": model_summary,
-               "sensitivity_model.csv": sensitivity_table}
+               "sensitivity_model.csv": sensitivity_table, "s1_unadjusted_model.csv": s1_unadjusted,
+               "s1_primary_model.csv": s1_primary, "s1_sensitivity_model.csv": s1_sensitivity,
+               "s1_model_fit.csv": s1_fit}
     for _file_name, _frame in outputs.items():
         _frame.to_csv(out_dir / _file_name, index=False)
     (out_dir / "black_vs_nonblack_p.txt").write_text(ptxt(black_p) + "\n")

@@ -1,0 +1,4 @@
+# Additional packages for make_figure1.py (Fig 1); exact versions used for the article
+-r requirements.txt
+matplotlib==3.11.2
+pillow==13.0.0

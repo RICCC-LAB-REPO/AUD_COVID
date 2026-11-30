@@ -20,6 +20,9 @@ outputs/
 *.html
 *.pdf
 *.docx
+*.tif
+*.tiff
+*.png
 
 # Notebook sessions and caches
 __marimo__/

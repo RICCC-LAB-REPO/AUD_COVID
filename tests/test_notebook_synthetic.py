@@ -15,8 +15,8 @@ sys.path.insert(0, str(REPO / "synthetic"))
 from make_synthetic_workbook import make_workbook  # noqa: E402
 
 DATA_SUFFIXES = {".xlsx", ".xls", ".csv", ".tsv", ".parquet", ".feather", ".sav", ".dta", ".rds", ".rdata",
-                 ".pkl", ".pickle", ".db", ".sqlite", ".json", ".txt"}
-ALLOWED_TEXT = {"requirements.txt"}
+                 ".pkl", ".pickle", ".db", ".sqlite", ".json", ".txt", ".tif", ".tiff", ".png"}
+ALLOWED_TEXT = {"requirements.txt", "requirements-figure.txt"}
 
 
 @pytest.fixture(scope="module")
@@ -43,7 +43,8 @@ def test_synthetic_workbook_structure():
 
 def test_all_aggregate_outputs_written(outputs):
     expected = {"table1.csv", "table2.csv", "table3.csv", "unadjusted_estimates.csv", "model_summary.csv",
-                "sensitivity_model.csv", "black_vs_nonblack_p.txt"}
+                "sensitivity_model.csv", "black_vs_nonblack_p.txt", "s1_unadjusted_model.csv",
+                "s1_primary_model.csv", "s1_sensitivity_model.csv", "s1_model_fit.csv"}
     assert expected <= {p.name for p in outputs.iterdir()}
 
 
@@ -52,6 +53,53 @@ def test_table_shapes(outputs):
     table3 = pd.read_csv(outputs / "table3.csv")
     assert len(table3) == 11 and table3["Variable"].iloc[0].startswith("Alcohol classifier positive")
     assert len(pd.read_csv(outputs / "sensitivity_model.csv")) == 4
+
+
+def test_full_regression_results_match_reported_tables(outputs):
+    """S1 Appendix tables come from the same fits as Table 3, the unadjusted OR, and the sensitivity table."""
+    crude = pd.read_csv(outputs / "s1_unadjusted_model.csv", dtype=str)
+    primary = pd.read_csv(outputs / "s1_primary_model.csv", dtype=str)
+    extended = pd.read_csv(outputs / "s1_sensitivity_model.csv", dtype=str)
+    assert [len(crude), len(primary), len(extended)] == [2, 12, 15]
+    for table in (crude, primary, extended):
+        assert table["Term"].iloc[0] == "Intercept" and table["Odds ratio"].iloc[0] == "—"
+        assert table["Term"].iloc[1] == "Alcohol classifier positive vs negative"
+    unadjusted = pd.read_csv(outputs / "unadjusted_estimates.csv", dtype=str).iloc[0]
+    assert crude["Odds ratio"].iloc[1] == unadjusted["Value"]
+    assert crude["Odds ratio 95% CI"].iloc[1] == f"{unadjusted['Lower 95% CI']} to {unadjusted['Upper 95% CI']}"
+    table3 = pd.read_csv(outputs / "table3.csv", dtype=str)
+    alcohol = primary.iloc[1]
+    assert table3["Adjusted OR (95% CI)"].iloc[0] == (
+        f"{alcohol['Odds ratio']} ({alcohol['Odds ratio 95% CI'].replace(' to ', '–')})")
+    assert table3["P value"].iloc[0] == alcohol["P value"]
+    fit = pd.read_csv(outputs / "s1_model_fit.csv", dtype=str)
+    assert fit["Parameters including the intercept"].tolist() == ["2", "12", "15"]
+    summary = pd.read_csv(outputs / "model_summary.csv", dtype=str).set_index("Measure")["Value"]
+    assert fit["Patients"].iloc[1] == summary["Patients in the model (complete covariate data)"]
+
+
+def test_figure_1_is_drawn_from_table_2(outputs, tmp_path):
+    pytest.importorskip("matplotlib")
+    from PIL import Image
+
+    run = subprocess.run([sys.executable, str(REPO / "make_figure1.py"), "--results", str(outputs), "--out",
+                          str(tmp_path)], capture_output=True, text=True, timeout=300)
+    assert run.returncode == 0, run.stderr[-2000:]
+    image = Image.open(tmp_path / "Fig1.tif")
+    assert image.mode == "RGB" and image.info["compression"] == "tiff_lzw"
+    assert [round(float(d)) for d in image.info["dpi"]] == [600, 600]
+    assert 2.63 <= image.size[0] / 600 <= 7.5
+    assert (tmp_path / "Fig1_preview.png").is_file() and not (tmp_path / "Fig1.tmp.png").exists()
+
+
+def test_figure_1_rejects_unexpected_table(tmp_path):
+    pytest.importorskip("matplotlib")
+    (tmp_path / "table2.csv").write_text("Outcome,Alcohol classifier positive,Alcohol classifier negative\n"
+                                         '"Documented PCC, n (%)",twelve,3 (1.0)\n'
+                                         '"No documented PCC, n (%)",5 (2.0),7 (3.0)\n')
+    run = subprocess.run([sys.executable, str(REPO / "make_figure1.py"), "--results", str(tmp_path)],
+                         capture_output=True, text=True, timeout=120)
+    assert run.returncode != 0 and not (tmp_path / "Fig1.tif").exists()
 
 
 def test_model_summary_consistent(outputs):

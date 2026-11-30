@@ -7,7 +7,7 @@ Analysis code for:
 
 > Schwartz BA, Chaudhari V, Rojas JC, Keshavarzian A. Association of alcohol misuse with post-acute sequelae of SARS-CoV-2 infection: A retrospective cohort study of hospitalized adults using natural language processing. Submitted to *PLOS One*.
 
-This repository contains a [marimo](https://marimo.io) notebook that computes Tables 1–3, unadjusted estimates, and the additional-comorbidity sensitivity analysis from the supplied analysis workbook. Each step is explained before its code. It does not reproduce cohort construction, SMART-AI scoring, or cTAKES extraction. **No patient data are included** (see [Data availability](#data-availability)).
+This repository contains a [marimo](https://marimo.io) notebook that computes Tables 1–3, unadjusted estimates, the additional-comorbidity sensitivity analysis, and the full regression results in S1 Appendix from the supplied analysis workbook, and a script that draws Fig 1 from the notebook's Table 2. Each step is explained before its code. It does not reproduce cohort construction, SMART-AI scoring, or cTAKES extraction. **No patient data are included** (see [Data availability](#data-availability)).
 
 ## Contents
 
@@ -46,7 +46,7 @@ flowchart LR
     B --> D["Restricted<br/>de-identified<br/>analysis workbook"]
     C --> D
     D --> E["audcovid_analysis.py<br/>(this repository)"]
-    E --> F["Tables 1-3,<br/>unadjusted and<br/>sensitivity estimates"]
+    E --> F["Tables 1-3, Fig 1,<br/>S1 Appendix, unadjusted<br/>and sensitivity estimates"]
     classDef restricted fill:#f4e1e1,stroke:#a33;
     classDef public fill:#e1f0e1,stroke:#3a3;
     class A,B,C,D restricted;
@@ -59,7 +59,8 @@ Steps in red run inside the Rush health system on protected health information a
 
 ```
 AUD_COVID/
-├── audcovid_analysis.py              Analysis notebook (marimo); tables and association estimates
+├── audcovid_analysis.py              Analysis notebook (marimo); tables, association estimates, S1 Appendix results
+├── make_figure1.py                   Draws Fig 1 from the notebook's saved Table 2 (aggregate counts only)
 ├── docs/
 │   ├── study_protocol.md             Design, cohort, exposure, outcome, covariates, statistical methods
 │   ├── data_dictionary.md            Workbook structure and variable coding (no data)
@@ -70,6 +71,7 @@ AUD_COVID/
 │   └── test_notebook_synthetic.py    End-to-end test on synthetic data; guard against tracked data files
 ├── .github/workflows/tests.yml       Runs the tests on every push
 ├── requirements.txt                  Exact package versions used for the article
+├── requirements-figure.txt           The same, plus matplotlib and Pillow for Fig 1
 ├── CITATION.cff                      Citation metadata
 ├── LICENSE                           MIT License
 └── .gitignore                        Excludes data files and outputs
@@ -83,10 +85,11 @@ The synthetic workbook has the same structure as the restricted input, but every
 git clone https://github.com/RICCC-LAB-REPO/AUD_COVID.git
 cd AUD_COVID
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-figure.txt
 
 python synthetic/make_synthetic_workbook.py --out workbook_SYNTHETIC.xlsx
 python audcovid_analysis.py --workbook workbook_SYNTHETIC.xlsx --out results_SYNTHETIC/
+python make_figure1.py --results results_SYNTHETIC/
 python -m pytest tests/
 ```
 
@@ -103,6 +106,9 @@ marimo edit audcovid_analysis.py -- --workbook /path/to/workbook.xlsx
 
 # Headless run that saves the aggregate tables as CSV files
 python audcovid_analysis.py --workbook /path/to/workbook.xlsx --out results/
+
+# Fig 1 (TIFF and PNG preview) from the saved Table 2
+python make_figure1.py --results results/
 ```
 
 With [uv](https://docs.astral.sh/uv/), `uvx marimo==0.26.0 run --sandbox audcovid_analysis.py -- --workbook PATH` installs the pinned notebook dependencies (PEP 723). The notebook requires Python 3.14; the article environment used 3.14.6. Without `--workbook`, it waits for a path. An explicit nonexistent path fails without producing new results. Never interpret old files in a reused output folder as evidence of a successful run.
@@ -118,7 +124,9 @@ With [uv](https://docs.astral.sh/uv/), `uvx marimo==0.26.0 run --sandbox audcovi
 | 5. Table 2 and unadjusted estimates | `table2.csv`, `unadjusted_estimates.csv` | Table 2; unadjusted OR and absolute difference (Abstract, Results) |
 | 6. Table 3 and diagnostics | `table3.csv`, `model_summary.csv` | Table 3; model sample, parameters, variance inflation factors, unrounded boundary values |
 | 7. Sensitivity model | `sensitivity_model.csv` | Sensitivity analysis (Results) |
-| 8. Save | — | Writes the files above (aggregate only) |
+| 8. Full regression results | `s1_unadjusted_model.csv`, `s1_primary_model.csv`, `s1_sensitivity_model.csv`, `s1_model_fit.csv` | S1 Appendix: every term and the fit statistics of the three models |
+| 9. Save | — | Writes the files above (aggregate only) |
+| `make_figure1.py` | `Fig1.tif`, `Fig1_preview.png` | Fig 1, drawn from `table2.csv` |
 
 ## Statistical methods
 
@@ -126,6 +134,8 @@ With [uv](https://docs.astral.sh/uv/), `uvx marimo==0.26.0 run --sandbox audcovi
 - **Unadjusted association:** odds ratio with Wald 95% CI; difference in proportions with Newcombe 95% CI.
 - **Adjusted association:** maximum-likelihood logistic regression with Wald 95% CIs; race as 3 categories (Black reference; White; other or unknown); 12 parameters including the intercept; complete-case analysis after unknown race is coded as other or unknown; maximum-likelihood convergence checked; collinearity assessed by variance inflation factors.
 - **Sensitivity analysis:** primary model plus cardiovascular disease, immunocompromised status, and active cancer.
+- **S1 Appendix:** coefficients on the log-odds scale with model-based standard errors, Wald 95% CIs, and two-sided Wald P values for the unadjusted, primary, and sensitivity models; log likelihood, likelihood-ratio test, Akaike and Bayesian information criteria, and McFadden pseudo-R² for each.
+- **Fig 1:** percentage with documented PCC in each group with Wilson 95% CIs.
 - **Inference:** two-sided P<0.05; associations of covariates other than alcohol are exploratory and not adjusted for multiple comparisons.
 - **Rounding:** once from full precision, half-up; ORs and CIs to 2 decimals, P values to 3 decimals (<0.001 below), percentages to 1 decimal.
 
@@ -141,7 +151,7 @@ Privacy safeguards: `.gitignore` excludes data files and outputs, and tests chec
 
 ## Software environment
 
-Results in the article were produced with Python 3.14.6 and the exact package versions in [`requirements.txt`](requirements.txt): marimo 0.26.0, NumPy 2.5.5, openpyxl 3.1.5, pandas 3.1.1, SciPy 1.18.1, and statsmodels 0.15.0. The reference implementation is SMART-AI at commit [`ae204a8`](https://github.com/Rush-SubstanceUse-AILab/SMART-AI); this statistical code does not verify the SMART-AI, cTAKES, or UMLS versions actually executed upstream.
+Results in the article were produced with Python 3.14.6 and the exact package versions in [`requirements.txt`](requirements.txt): marimo 0.26.0, NumPy 2.5.5, openpyxl 3.1.5, pandas 3.1.1, SciPy 1.18.1, and statsmodels 0.15.0. Fig 1 additionally used matplotlib 3.11.2 and Pillow 13.0.0 ([`requirements-figure.txt`](requirements-figure.txt)) with the Arial font. The reference implementation is SMART-AI at commit [`ae204a8`](https://github.com/Rush-SubstanceUse-AILab/SMART-AI); this statistical code does not verify the SMART-AI, cTAKES, or UMLS versions actually executed upstream.
 
 ## Citation
 
